@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>1142925+HW07 黑白棋 Othello</title>
+<meta name="claude:search" content="黑白棋（Othello / Reversi）網頁遊戲，標題為 1142925+HW07。可對電腦或雙人對戰，棋子有落子與 3D 翻轉動畫、提示、悔棋，並有程式合成的背景音樂與音效。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f3efe6;--fg:#2a2620;--card:#fffaf0;--line:#d8cfba;--accent:#2f7d4f;--muted:#7a705e;
+ box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17191c;--fg:#ece7da;--card:#222529;--line:#383c42;--accent:#4fb87a;--muted:#9a9484;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#17191c;--fg:#ece7da;--card:#222529;--line:#383c42;--accent:#4fb87a;--muted:#9a9484;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;min-height:100vh;display:flex;justify-content:center}
+.wrap{width:100%;max-width:560px;padding:18px 14px 28px;display:flex;flex-direction:column;gap:12px}
+h1{margin:0;font-size:1.55rem;letter-spacing:.02em;text-align:center}
+.sub{text-align:center;color:var(--muted);font-size:.9rem;margin-top:-6px}
+.score{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center}
+.pl{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:8px 12px;display:flex;align-items:center;gap:10px;transition:.3s}
+.pl.on{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 28%,transparent)}
+.pl.r{flex-direction:row-reverse}
+.dot{width:26px;height:26px;border-radius:50%;flex:none}
+.dot.b{background:radial-gradient(circle at 35% 30%,#555,#050505)}
+.dot.w{background:radial-gradient(circle at 35% 30%,#fff,#c9c9c9);border:1px solid #bbb}
+.num{font-size:1.6rem;font-weight:700;font-variant-numeric:tabular-nums}
+.nm{font-size:.8rem;color:var(--muted)}
+.vs{color:var(--muted);font-size:.85rem}
+#status{text-align:center;min-height:1.6em;font-weight:600}
+.board{width:100%;aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);gap:2px;padding:8px;background:#1d4d33;border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.28),inset 0 0 0 3px #123522;perspective:900px;user-select:none;touch-action:manipulation}
+.cell{background:linear-gradient(145deg,#2f8a56,#267447);position:relative;display:flex;align-items:center;justify-content:center;border-radius:4px;cursor:default}
+.cell.ok{cursor:pointer}
+.cell.ok:hover{filter:brightness(1.2)}
+.cell.ok.hint::after{content:"";width:24%;height:24%;border-radius:50%;background:rgba(255,255,255,.4);animation:pulse 1.4s ease-in-out infinite}
+.cell.last{box-shadow:inset 0 0 0 3px #ffd75e}
+@keyframes pulse{50%{transform:scale(1.5);opacity:.5}}
+.disc{width:84%;height:84%;position:absolute}
+.coin{width:100%;height:100%;position:relative;transform-style:preserve-3d;transition:transform .6s cubic-bezier(.4,.1,.3,1)}
+.coin.w{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;border-radius:50%;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 3px 5px rgba(0,0,0,.45)}
+.face.bk{background:radial-gradient(circle at 35% 30%,#5a5a5a,#050505 70%)}
+.face.wh{background:radial-gradient(circle at 35% 30%,#fff,#cfcfcf 75%);transform:rotateY(180deg)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
+button,select{font:inherit;font-size:.88rem;padding:7px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:default}
+input[type=range]{width:90px;accent-color:var(--accent)}
+#ov{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:9;padding:20px}
+#ov.show{display:flex}
+.modal{background:var(--card);border-radius:18px;padding:26px 30px;text-align:center;animation:pop .4s ease}
+.modal h2{margin:0 0 6px;font-size:1.6rem}
+.modal p{margin:0 0 16px;color:var(--muted)}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <h1>1142925+HW07</h1>
+ <div class="sub">黑白棋 Othello</div>
+ <div class="score">
+  <div class="pl on" id="pB"><div class="dot b"></div><div><div class="num" id="nB">2</div><div class="nm" id="lB">黑（你）</div></div></div>
+  <div class="vs">VS</div>
+  <div class="pl r" id="pW"><div class="dot w"></div><div style="text-align:right"><div class="num" id="nW">2</div><div class="nm" id="lW">白（電腦）</div></div></div>
+ </div>
+ <div id="status"></div>
+ <div class="board" id="board"></div>
+ <div class="ctl">
+  <select id="mode"><option value="ai">對電腦</option><option value="pvp">雙人對戰</option></select>
+  <select id="diff"><option value="0">簡單</option><option value="2" selected>普通</option><option value="4">困難</option></select>
+  <button id="undo">悔棋</button>
+  <button id="restart">重新開始</button>
+  <button id="hintBtn" class="on">提示</button>
+ </div>
+ <div class="ctl">
+  <button id="musicBtn">🎵 音樂：開</button>
+  <button id="sfxBtn" class="on">🔊 音效</button>
+  <input type="range" id="vol" min="0" max="100" value="60" aria-label="音量">
+ </div>
+</div>
+<div id="ov"><div class="modal"><h2 id="ovT"></h2><p id="ovP"></p><button id="again" class="on">再玩一局</button></div></div>
+
+<script>
+const D=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+const W=[100,-20,10,5,5,10,-20,100,-20,-50,-2,-2,-2,-2,-50,-20,10,-2,1,1,1,1,-2,10,5,-2,1,0,0,1,-2,5,5,-2,1,0,0,1,-2,5,10,-2,1,1,1,1,-2,10,-20,-50,-2,-2,-2,-2,-50,-20,100,-20,10,5,5,10,-20,100];
+let board,turn,hist,busy,over,last,showHint=true,timer;
+const $=id=>document.getElementById(id);
+const boardEl=$('board'),cells=[],discs=[];
+
+function flips(b,i,p){if(b[i])return[];const r=i>>3,c=i&7,out=[];
+ for(const[dr,dc]of D){let y=r+dr,x=c+dc,t=[];
+  while(y>=0&&y<8&&x>=0&&x<8&&b[y*8+x]===-p){t.push(y*8+x);y+=dr;x+=dc}
+  if(t.length&&y>=0&&y<8&&x>=0&&x<8&&b[y*8+x]===p)out.push(...t)}
+ return out}
+function legal(b,p){const o=[];for(let i=0;i<64;i++)if(!b[i]&&flips(b,i,p).length)o.push(i);return o}
+function count(b,p){let n=0;for(const v of b)if(v===p)n++;return n}
+function evalB(b,p){let s=0;for(let i=0;i<64;i++)s+=W[i]*b[i]*p;return s+4*(legal(b,p).length-legal(b,-p).length)}
+function nega(b,p,d,a,be){const ms=legal(b,p);
+ if(!ms.length){if(!legal(b,-p).length)return 10000*Math.sign(count(b,p)-count(b,-p));return -nega(b,-p,d,-be,-a)}
+ if(d===0)return evalB(b,p);
+ let best=-1e9;
+ for(const m of ms){const nb=b.slice();for(const j of flips(nb,m,p))nb[j]=p;nb[m]=p;
+  const v=-nega(nb,-p,d-1,-be,-a);if(v>best)best=v;if(v>a)a=v;if(a>=be)break}
+ return best}
+function aiPick(){const ms=legal(board,turn),d=+$('diff').value;
+ if(d===0)return ms[Math.random()*ms.length|0];
+ let best=-1e9,pick=ms[0];
+ for(const m of ms){const nb=board.slice();for(const j of flips(nb,m,turn))nb[j]=turn;nb[m]=turn;
+  const v=-nega(nb,-turn,d-1,-1e9,1e9)+Math.random()*.5;if(v>best){best=v;pick=m}}
+ return pick}
+
+/* ---------- UI ---------- */
+for(let i=0;i<64;i++){const c=document.createElement('div');c.className='cell';c.onclick=()=>click(i);boardEl.appendChild(c);cells.push(c);discs.push(null)}
+function makeDisc(i){const d=document.createElement('div');d.className='disc';
+ d.innerHTML='<div class="coin"><div class="face bk"></div><div class="face wh"></div></div>';
+ cells[i].appendChild(d);discs[i]=d;return d}
+function render(newI,delays){
+ for(let i=0;i<64;i++){
+  if(board[i]&&!discs[i]){const d=makeDisc(i);d.querySelector('.coin').classList.toggle('w',board[i]===-1);
+   if(i===newI)d.animate([{transform:'scale(2.2) translateY(-30%)',opacity:0},{transform:'scale(1)',opacity:1}],{duration:320,easing:'ease-out'})}
+  else if(!board[i]&&discs[i]){discs[i].remove();discs[i]=null}
+  else if(discs[i]){const co=discs[i].querySelector('.coin'),w=board[i]===-1;
+   const dl=delays&&delays[i]!=null?delays[i]:0;
+   co.style.transitionDelay=dl+'ms';
+   if(co.classList.contains('w')!==w){co.classList.toggle('w',w);
+    discs[i].animate([{transform:'scale(1)'},{transform:'scale(1.28)'},{transform:'scale(1)'}],{duration:620,delay:dl,easing:'ease-in-out'})}}
+  cells[i].classList.toggle('last',i===last)}
+ $('nB').textContent=count(board,1);$('nW').textContent=count(board,-1)}
+function names(){const ai=$('mode').value==='ai';$('lB').textContent=ai?'黑（你）':'黑';$('lW').textContent=ai?'白（電腦）':'白'}
+function ui(msg){
+ $('pB').classList.toggle('on',!over&&turn===1);$('pW').classList.toggle('on',!over&&turn===-1);
+ const human=!over&&!busy&&($('mode').value==='pvp'||turn===1),ms=human?legal(board,turn):[];
+ cells.forEach((c,i)=>{const ok=ms.includes(i);c.classList.toggle('ok',ok);c.classList.toggle('hint',ok&&showHint)});
+ const ai=$('mode').value==='ai';
+ $('status').textContent=msg||(over?'':(turn===1?'輪到黑棋':'輪到白棋')+(ai&&turn===-1?'（電腦思考中…）':''));
+ $('undo').disabled=!hist.length||busy}
+
+function click(i){if(busy||over)return;initAudio();
+ if($('mode').value==='ai'&&turn!==1)return;
+ if(flips(board,i,turn).length)move(i)}
+function move(i){
+ const fl=flips(board,i,turn);hist.push({b:board.slice(),t:turn,l:last});
+ const delays={};let mx=0;
+ fl.forEach(j=>{const dist=Math.max(Math.abs((j>>3)-(i>>3)),Math.abs((j&7)-(i&7)));delays[j]=dist*110;mx=Math.max(mx,dist*110)});
+ board[i]=turn;fl.forEach(j=>board[j]=turn);last=i;
+ sfxPlace();fl.forEach(j=>sfxFlip(delays[j]/1000+.2,Math.round(delays[j]/110)));
+ const mover=turn;let msg='';
+ if(legal(board,-mover).length)turn=-mover;
+ else if(legal(board,mover).length){msg=(mover===1?'白':'黑')+'棋無子可下，跳過一手！'}
+ else over=true;
+ busy=true;render(i,delays);ui(msg||(over?'':''));
+ setTimeout(()=>{busy=false;if(over)return finish();ui(msg);next()},mx+700)}
+function next(){clearTimeout(timer);
+ if(!over&&$('mode').value==='ai'&&turn===-1){busy=true;ui();
+  timer=setTimeout(()=>{busy=false;const m=aiPick();if(m!=null)move(m)},650)}}
+function finish(){ui('對局結束');const b=count(board,1),w=count(board,-1),ai=$('mode').value==='ai';
+ $('ovT').textContent=b===w?'平手！':(b>w?(ai?'你贏了！🎉':'黑棋獲勝！'):(ai?'電腦獲勝':'白棋獲勝！'));
+ $('ovP').textContent='黑 '+b+' : '+w+' 白';setTimeout(()=>$('ov').classList.add('show'),500);sfxEnd(b>w||!ai)}
+function reset(){clearTimeout(timer);board=Array(64).fill(0);board[27]=board[36]=-1;board[28]=board[35]=1;
+ turn=1;hist=[];busy=false;over=false;last=null;$('ov').classList.remove('show');names();render();ui()}
+$('restart').onclick=()=>{initAudio();reset()};$('again').onclick=reset;
+$('mode').onchange=reset;
+$('undo').onclick=()=>{if(busy||!hist.length)return;clearTimeout(timer);
+ let s=hist.pop();
+ if($('mode').value==='ai')while(s.t!==1&&hist.length)s=hist.pop();
+ board=s.b;turn=s.t;last=s.l;over=false;render(null,{});ui();next()};
+$('hintBtn').onclick=e=>{showHint=!showHint;e.target.classList.toggle('on',showHint);ui()};
+
+/* ---------- Audio ---------- */
+let ac,master,musicBus,sfxBus,musicOn=true,sfxOn=true,tm,nextT=0,step=0;
+const mf=m=>440*Math.pow(2,(m-69)/12);
+const PROG=[[57,60,64],[53,57,60],[48,52,55],[55,59,62]];
+function initAudio(){
+ if(ac){if(ac.state==='suspended')ac.resume();return}
+ try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){return}
+ master=ac.createGain();master.gain.value=$('vol').value/100;master.connect(ac.destination);
+ const dl=ac.createDelay(1);dl.delayTime.value=.36;const fb=ac.createGain();fb.gain.value=.38;dl.connect(fb);fb.connect(dl);dl.connect(master);
+ musicBus=ac.createGain();musicBus.gain.value=.55;musicBus.connect(master);musicBus.connect(dl);
+ sfxBus=ac.createGain();sfxBus.gain.value=.9;sfxBus.connect(master);
+ if(musicOn)startMusic()}
+function tone(f,t,dur,type,vol,bus){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+Math.min(.03,dur/3));g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+ o.connect(g);g.connect(bus);o.start(t);o.stop(t+dur+.05)}
+function sched(s,t){const ch=PROG[(s>>3)%4],k=s&7;
+ if(k===0){ch.forEach(n=>tone(mf(n-12),t,2.6,'sine',.09,musicBus))}
+ const pat=[0,1,2,1,2,1,2,1];const n=ch[pat[k]]+12;
+ tone(mf(n),t,.9,'triangle',.11,musicBus);
+ if(k===0)tone(mf(ch[0]-24),t,1.2,'sine',.16,musicBus);
+ if(k===4&&(s>>3)%2===1)tone(mf(ch[2]+24),t,1.1,'sine',.05,musicBus)}
+function startMusic(){if(!ac||tm)return;nextT=ac.currentTime+.1;
+ tm=setInterval(()=>{while(nextT<ac.currentTime+.4){sched(step++,nextT);nextT+=.3}},120)}
+function stopMusic(){clearInterval(tm);tm=null}
+function sfxPlace(){if(!ac||!sfxOn)return;const t=ac.currentTime;tone(180,t,.12,'triangle',.35,sfxBus);tone(90,t,.15,'sine',.4,sfxBus)}
+function sfxFlip(d,k){if(!ac||!sfxOn)return;tone(520+k*70,ac.currentTime+d,.14,'sine',.16,sfxBus)}
+function sfxEnd(win){if(!ac||!sfxOn)return;const t=ac.currentTime+.4;(win?[72,76,79,84]:[67,64,60,55]).forEach((n,i)=>tone(mf(n),t+i*.16,.5,'triangle',.22,sfxBus))}
+$('musicBtn').onclick=e=>{initAudio();musicOn=!musicOn;e.target.textContent='🎵 音樂：'+(musicOn?'開':'關');e.target.classList.toggle('on',musicOn);
+ if(musicOn)startMusic();else stopMusic()};
+$('sfxBtn').onclick=e=>{initAudio();sfxOn=!sfxOn;e.target.classList.toggle('on',sfxOn);e.target.textContent=sfxOn?'🔊 音效':'🔇 音效'};
+$('vol').oninput=e=>{if(master)master.gain.value=e.target.value/100};
+$('musicBtn').classList.add('on');
+document.addEventListener('pointerdown',initAudio,{once:true});
+reset();
+</script>
+</body>
+</html>
